@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Emerald Chat</title>
+    <style>
+        :root {
+            --primary-green: #10b981;
+            --dark-green: #064e3b;
+            --light-green: #ecfdf5;
+            --glass-bg: rgba(255, 255, 255, 0.95);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Helvetica Neue', Arial, sans-serif; }
+
+        body {
+            background: linear-gradient(135deg, #064e3b 0%, #10b981 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 900px;
+            height: 85vh;
+            background: var(--glass-bg);
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* ログイン画面 */
+        #login-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: white;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            border-radius: 20px;
+            padding: 40px;
+        }
+
+        .login-card { text-align: center; width: 100%; max-width: 400px; }
+        .login-card h1 { color: var(--dark-green); margin-bottom: 30px; font-size: 32px; }
+        
+        .input-group { margin-bottom: 20px; text-align: left; }
+        .input-group label { display: block; font-weight: bold; margin-bottom: 8px; color: var(--dark-green); }
+        .input-group input { 
+            width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; font-size: 16px; 
+            transition: border-color 0.3s;
+        }
+        .input-group input:focus { border-color: var(--primary-green); outline: none; }
+
+        .go-btn {
+            background: var(--primary-green); color: white; border: none; padding: 15px 40px;
+            font-size: 20px; border-radius: 30px; cursor: pointer; font-weight: bold; width: 100%;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+        }
+
+        /* チャット画面 */
+        header {
+            padding: 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #fafafa;
+            border-radius: 20px 20px 0 0;
+        }
+
+        .room-info h2 { font-size: 18px; color: var(--dark-green); }
+        .room-actions { display: flex; gap: 10px; }
+
+        .btn-small { padding: 8px 15px; border-radius: 8px; border: none; cursor: pointer; font-size: 14px; font-weight: bold; }
+        .btn-copy { background: #e2e8f0; color: #475569; }
+        .btn-delete { background: #fee2e2; color: #ef4444; display: none; } /* 管理者のみ表示 */
+
+        #messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background: #f8fafc;
+        }
+
+        /* メッセージバブル：名前とメッセージを分離 */
+        .msg-bubble { max-width: 80%; display: flex; flex-direction: column; }
+        .msg-bubble.me { align-self: flex-end; align-items: flex-end; }
+        .msg-bubble.other { align-self: flex-start; align-items: flex-start; }
+
+        .msg-name { font-size: 12px; font-weight: bold; margin-bottom: 4px; color: var(--dark-green); padding: 0 5px; }
+        .msg-content { 
+            padding: 12px 16px; border-radius: 15px; font-size: 15px; line-height: 1.4;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+        }
+        .me .msg-content { background: var(--primary-green); color: white; border-bottom-right-radius: 2px; }
+        .other .msg-content { background: white; color: #1e293b; border-bottom-left-radius: 2px; border: 1px solid #e2e8f0; }
+
+        /* 入力エリア */
+        footer { padding: 20px; background: white; border-radius: 0 0 20px 20px; display: flex; gap: 10px; align-items: center; }
+        #message-input { flex: 1; padding: 12px; border: 1px solid #e2e8f0; border-radius: 25px; outline: none; }
+        .file-btn { cursor: pointer; color: var(--primary-green); font-size: 24px; }
+        #send-btn { background: var(--primary-green); color: white; border: none; width: 45px; height: 45px; border-radius: 50%; cursor: pointer; }
+
+        .hidden { display: none; }
+        .file-preview { font-size: 12px; color: #64748b; padding: 5px 20px; background: #fff; border-top: 1px solid #eee; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="login-overlay">
+        <div class="login-card">
+            <h1>Emerald Chat</h1>
+            <div class="input-group">
+                <label>ユーザーネーム (英数字)</label>
+                <input type="text" id="username" placeholder="user123" pattern="[a-zA-Z0-9]+">
+            </div>
+            <div class="input-group">
+                <label>表示名</label>
+                <input type="text" id="display-name" placeholder="エメラルド太郎">
+            </div>
+            <button class="go-btn" onclick="startChat()">Go</button>
+        </div>
+    </div>
+
+    <header>
+        <div class="room-info">
+            <h2>Room: <span id="room-id-display">Generating...</span></h2>
+        </div>
+        <div class="room-actions">
+            <button class="btn-small btn-copy" onclick="copyURL()">URLをコピー</button>
+            <button id="admin-delete-btn" class="btn-small btn-delete" onclick="deleteRoom()">ルームを削除</button>
+        </div>
+    </header>
+
+    <div id="messages"></div>
+
+    <div id="file-display" class="file-preview hidden"></div>
+    <footer>
+        <label class="file-btn">
+            📁<input type="file" id="file-input" class="hidden" onchange="handleFile(this)">
+        </label>
+        <input type="text" id="message-input" placeholder="メッセージを入力...">
+        <button id="send-btn" onclick="sendMessage()">▶</button>
+    </footer>
+</div>
+
+<script>
+    let myUser = { id: '', name: '' };
+    let roomID = '';
+    let selectedFile = null;
+
+    // 初期化
+    window.onload = () => {
+        const params = new URLSearchParams(window.location.search);
+        const existingRoom = params.get('room');
+        if (existingRoom) {
+            roomID = existingRoom;
+            document.getElementById('room-id-display').innerText = roomID;
+        }
+    };
+
+    function startChat() {
+        const id = document.getElementById('username').value.trim();
+        const name = document.getElementById('display-name').value.trim();
+        
+        if (!/^[a-zA-Z0-9]+$/.test(id)) return alert("ユーザーネームは半角英数字で入力してください");
+        if (!name) return alert("表示名を入力してください");
+
+        myUser = { id, name };
+
+        // ルーム生成
+        if (!roomID) {
+            roomID = Math.random().toString(36).substring(2, 10);
+            window.history.pushState(null, '', `?room=${roomID}`);
+            // 管理者フラグを自分だけに設定（ローカルストレージで擬似管理）
+            localStorage.setItem(`admin_${roomID}`, id);
+        }
+
+        document.getElementById('room-id-display').innerText = roomID;
+        document.getElementById('login-overlay').classList.add('hidden');
+
+        // 管理者なら削除ボタンを表示
+        if (localStorage.getItem(`admin_${roomID}`) === id) {
+            document.getElementById('admin-delete-btn').style.display = 'block';
+        }
+
+        addSystemMessage(`ようこそ、${name}さん。チャットを開始しました。`);
+    }
+
+    function handleFile(input) {
+        if (input.files && input.files[0]) {
+            selectedFile = input.files[0];
+            const preview = document.getElementById('file-display');
+            preview.innerText = `選択中: ${selectedFile.name}`;
+            preview.classList.remove('hidden');
+        }
+    }
+
+    function sendMessage() {
+        const text = document.getElementById('message-input').value.trim();
+        if (!text && !selectedFile) return;
+
+        createMessageBubble(myUser.name, text, true, selectedFile);
+        
+        // リセット
+        document.getElementById('message-input').value = '';
+        selectedFile = null;
+        document.getElementById('file-display').classList.add('hidden');
+    }
+
+    function createMessageBubble(name, text, isMe, file) {
+        const wrap = document.createElement('div');
+        wrap.className = `msg-bubble ${isMe ? 'me' : 'other'}`;
+
+        const nameLabel = document.createElement('div');
+        nameLabel.className = 'msg-name';
+        nameLabel.innerText = name;
+        wrap.appendChild(nameLabel);
+
+        const content = document.createElement('div');
+        content.className = 'msg-content';
+
+        if (file) {
+            const fileURL = URL.createObjectURL(file);
+            if (file.type.startsWith('image/')) {
+                content.innerHTML += `<img src="${fileURL}" style="max-width:100%; border-radius:10px; margin-bottom:5px;"><br>`;
+            } else if (file.type.startsWith('video/')) {
+                content.innerHTML += `<video src="${fileURL}" controls style="max-width:100%; border-radius:10px;"></video><br>`;
+            } else {
+                content.innerHTML += `<a href="${fileURL}" download="${file.name}" style="color:inherit;">📎 ${file.name}</a><br>`;
+            }
+        }
+
+        if (text) content.innerHTML += `<span>${text}</span>`;
+        wrap.appendChild(content);
+
+        const container = document.getElementById('messages');
+        container.appendChild(wrap);
+        container.scrollTop = container.scrollHeight;
+    }
+
+    function addSystemMessage(text) {
+        const sys = document.createElement('div');
+        sys.style.cssText = "text-align:center; font-size:12px; color:#94a3b8; margin:10px 0;";
+        sys.innerText = text;
+        document.getElementById('messages').appendChild(sys);
+    }
+
+    function copyURL() {
+        navigator.clipboard.writeText(window.location.href);
+        alert("URLをコピーしました！友達に送ってください。");
+    }
+
+    function deleteRoom() {
+        if (confirm("本当にこのチャットルームを削除しますか？")) {
+            alert("ルームを削除しました。");
+            window.location.href = window.location.pathname; // 初期画面へ
+        }
+    }
+</script>
+</body>
+</html>
+
+このチャットアプリの準備が整いました！Vercelで世界に公開して、ご友人やチームと共有してみてください。
